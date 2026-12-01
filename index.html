@@ -102,6 +102,14 @@ h1 span{color:#fff;font-size:.62em}
 .inv{margin:8px 0 0;font-family:var(--hd)}
 .toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translate(-50%,-30px);opacity:0;background:var(--gold);color:var(--on);border:3px solid var(--line);border-radius:14px;box-shadow:0 4px 0 var(--line);padding:8px 14px;font-family:var(--hd);z-index:40;transition:opacity .3s,transform .3s;pointer-events:none;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+.rep{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+.rep input{flex:1;min-width:140px;font:inherit;color:var(--ink);background:var(--panel);border:3px solid var(--line);border-radius:10px;padding:6px 10px}
+.fb{margin:0 0 12px;font-family:var(--hd)}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.prog{display:none;margin-top:10px}
+.prog.on{display:block}
+.prog textarea{width:100%;font:inherit;color:var(--ink);background:var(--panel);border:3px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px}
+#envoi{margin-top:10px}
 .game{margin:0 0 14px}.game:empty{display:none}
 .hintbox::before{content:"🔎 Indice\A"}
 .game select{font:inherit;color:var(--ink);background:var(--panel);border:3px solid var(--line);border-radius:10px;padding:6px 10px;margin:0 8px 8px 0}
@@ -174,6 +182,8 @@ h1 span{color:#fff;font-size:.62em}
     <div class="top"><span id="niv"></span><span id="compte"></span></div>
     <div class="xp"><i id="xp"></i></div>
     <p class="inv" id="inv"></p>
+    <button class="btn alt" id="envoi">ENVOYER MA PROGRESSION</button>
+    <div class="prog" id="prog"><textarea id="progtxt" readonly rows="9" aria-label="Résumé de ma progression"></textarea><div class="row"><button class="btn" id="copier">COPIER</button><button class="btn alt" id="partager">PARTAGER</button></div><p class="fb" id="progfb" role="status"></p></div>
     
   </div>
   <div class="grid" id="grille"></div>
@@ -185,6 +195,8 @@ h1 span{color:#fff;font-size:.62em}
     <h2 id="st"></h2>
     <p class="q" id="sq"></p>
     <div class="game" id="game"></div>
+    <div class="rep"><input id="rep" placeholder="Ta réponse" aria-label="Ta réponse" autocomplete="off"><button class="btn" id="valider">VALIDER</button></div>
+    <p class="fb" id="fb" role="status"></p>
     <div class="row">
       <button class="btn alt" id="indice" style="display:none">INDICE</button>
       <button class="btn" id="voir">VOIR LA RÉPONSE</button>
@@ -278,6 +290,21 @@ var KEY="avent-ouvertes", ouvertes={}, courant=0;
 try{ouvertes=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){ouvertes={}}
 function note(n){return n<=18?"\n\n📦 Butin rangé dans ton inventaire : tu le récupères à ton retour, le vendredi 18 décembre !":(n>=20&&n<24?"\n\n📦 Le butin t’attend à la maison : va le réclamer !":"")}
 function toast(t){var e=$("toast");e.textContent=t;e.classList.add("on");setTimeout(function(){e.classList.remove("on")},3200)}
+var ACC={1:"w:victoire",2:"t:143",3:"t:7",4:"t:144",5:"e:df|e:0xdf|d:11011111",6:"d:233168",7:"t:10",8:"d:512|d:0512",9:"t:8",10:"t:255",11:"t:11",12:"w:jetaime",13:"t:21",14:"e:23h00|e:2300|e:23h",15:"w:abcde&t:3",16:"e:eiffel",17:"t:23",18:"t:97",19:"t:30",20:"t:128|w:moitie",21:"t:249",22:"t:2",23:"t:1101",24:"w:joyeuxnoel"},ess={};
+try{ess=JSON.parse(localStorage.getItem("avent-essais")||"{}")||{}}catch(e){ess={}}
+function ok(n,v){var A=ACC[n];if(!A)return false;var nm=v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,""),dg=v.replace(/\D/g,""),tk=v.replace(/(\d)[\u00a0\u202f ](?=\d{3}(?!\d))/g,"$1").match(/\d+/g)||[];
+ return A.split("|").some(function(alt){return alt.split("&").every(function(c){var k=c[0],x=c.slice(2);return k==="e"?nm===x:k==="w"?nm.indexOf(x)>=0:k==="d"?dg===x:tk.indexOf(x)>=0})})}
+function maj(){var c=ess[courant]||0;$("voir").disabled=c<2;$("indice").disabled=c<1||c>=99}
+function valider(){var v=$("rep").value;if(!v.trim()){$("fb").textContent="Écris d’abord une réponse !";return}
+ var good=ok(courant,v),c=ess[courant]||0,q=S(courant);q.t++;if(good)q.s=1;sv();if(good)c=99;else if(c<98)c++;ess[courant]=c;try{localStorage.setItem("avent-essais",JSON.stringify(ess))}catch(e){}
+ maj();$("fb").textContent=good?"💥 Bravo ! C’est la bonne réponse. Tu peux voir l’explication.":c>=2?"Pas tout à fait… tu peux maintenant voir la réponse.":"Pas tout à fait… un indice vient de se débloquer !"}
+var st={};try{st=JSON.parse(localStorage.getItem("avent-stats")||"{}")||{}}catch(e){st={}}
+function sv(){try{localStorage.setItem("avent-stats",JSON.stringify(st))}catch(e){}}
+function S(n){return st[n]||(st[n]={t:0,s:0,h:0,r:0})}
+function resume(){var L=[],c=0,j,q,t;
+ for(j=1;j<=24;j++){if(!ouvertes[j])continue;c++;q=st[j];t=q?q.t:0;
+  L.push("Jour "+j+" – "+D[j-1][1]+" : "+(q&&q.s?(t>1?"réussi après "+t+" essais":"réussi du premier coup"):(t?"pas résolu ("+t+" essai"+(t>1?"s":"")+")":"ouverte, sans essai"))+(q&&q.h?" · indice utilisé":"")+(q&&q.r?" · réponse consultée":""))}
+ return "🎄 Ma progression au calendrier de l’avent\n"+c+" case"+(c>1?"s":"")+" ouverte"+(c>1?"s":"")+" sur 24 (au "+new Date().toLocaleDateString("fr-FR")+")\n\n"+(L.join("\n")||"Aucune case ouverte pour l’instant.")}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(ouvertes))}catch(e){}}
 var $=function(i){return document.getElementById(i)};
 function etoiles(n){var d=n<=8?1:n<=16?2:3;return "★".repeat(d)+"☆".repeat(3-d)}
@@ -310,20 +337,26 @@ function ouvrir(n){
   $("st").textContent=x[1]; $("sq").textContent=x[2];
   $("sa").textContent=x[3]; $("sa").classList.remove("on"); $("sg").classList.remove("on");
   $("voir").style.display="";
-  $("sq").className="q"+(x[0]==="crypto"?" cipher":"");$("game").textContent="";if(x[4])W[x[4]]($("game"));$("sp").classList.remove("on");$("sp").textContent=x[5]||"";$("plus").style.display=x[5]?"":"none";$("si").classList.remove("on");$("si").textContent=x[6]||"";$("indice").style.display=x[6]?"":"none";
+  $("sq").className="q"+(x[0]==="crypto"?" cipher":"");$("game").textContent="";if(x[4])W[x[4]]($("game"));$("sp").classList.remove("on");$("sp").textContent=x[5]||"";$("plus").style.display=x[5]?"":"none";$("si").classList.remove("on");$("si").textContent=x[6]||"";$("indice").style.display=x[6]?"":"none";$("rep").value="";maj();$("fb").textContent=(ess[n]||0)?"":"Tente une réponse : après un essai raté, l’indice se débloque ; après le 2ᵉ essai, tu peux voir la réponse.";
   $("veil").classList.add("on"); $("voir").focus();
   ouvertes[n]=1; save(); dessiner();
 }
 function fermer(){$("veil").classList.remove("on")}
 $("voir").onclick=function(){
-  $("sa").classList.add("on");this.style.display="none";$("indice").style.display="none";var sh=$("sheet");sh.classList.remove("hit");void sh.offsetWidth;sh.classList.add("hit");
+  $("sa").classList.add("on");this.style.display="none";S(courant).r=1;sv();$("indice").style.display="none";var sh=$("sheet");sh.classList.remove("hit");void sh.offsetWidth;sh.classList.add("hit");
   var g=CADEAUX[courant];
   if(g){$("sgt").textContent="🎁 "+g.t;$("sgx").textContent=g.x+note(courant);toast(courant<=18?"🎁 Nouveau butin ajouté à ton inventaire !":"🎁 Butin à réclamer !");$("sg").classList.add("on")}
 };
-$("fermer").onclick=fermer;$("plus").onclick=function(){$("sp").classList.toggle("on")};$("indice").onclick=function(){$("si").classList.toggle("on")};
+$("fermer").onclick=fermer;$("valider").onclick=valider;$("rep").onkeydown=function(e){if(e.key==="Enter")valider()};$("plus").onclick=function(){$("sp").classList.toggle("on")};$("indice").onclick=function(){S(courant).h=1;sv();$("si").classList.toggle("on")};
+$("partager").style.display=navigator.share?"":"none";
+$("envoi").onclick=function(){$("progtxt").value=resume();$("progfb").textContent="";$("prog").classList.toggle("on")};
+$("copier").onclick=function(){var t=$("progtxt"),m=function(){$("progfb").textContent="Copié ! Colle-le dans un message."},f=function(){t.focus();t.select();try{document.execCommand("copy")?m():$("progfb").textContent="Sélectionne le texte et copie-le."}catch(e){$("progfb").textContent="Sélectionne le texte et copie-le."}};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(m).catch(f);else f()};
+$("partager").onclick=function(){navigator.share({text:$("progtxt").value}).catch(function(){})};
 $("veil").onclick=function(e){if(e.target===this)fermer()};
 document.addEventListener("keydown",function(e){if(e.key==="Escape")fermer()});
-window.addEventListener("hashchange",dessiner);
+function reinit(){if(location.hash!=="#reinit")return;try{["avent-ouvertes","avent-essais","avent-stats"].forEach(function(k){localStorage.removeItem(k)})}catch(e){}ouvertes={};ess={};st={};location.hash=""}
+reinit();window.addEventListener("hashchange",function(){reinit();dessiner()});
 dessiner();
 (function(){var NS="http://www.w3.org/2000/svg",g=$("stars"),i,c;
 for(i=0;i<90;i++){c=document.createElementNS(NS,"circle");c.setAttribute("cx",Math.random()*400);c.setAttribute("cy",Math.random()*520);c.setAttribute("r",Math.random()*1.4+.3);c.setAttribute("fill","#fff");c.setAttribute("opacity",Math.random()*.7+.2);g.appendChild(c)}
